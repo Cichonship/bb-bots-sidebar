@@ -13,11 +13,12 @@ const resource = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("plugin"), label: z.string(), pluginId: id, itemId: id, icon: z.string().nullable().optional() }).strict(),
 ]);
 const visibility = z.literal("agent-only").optional();
+const attachmentSource = { sourceProjectId: id.optional(), hostId: id.optional() };
 const input = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), text: z.string(), mentions: z.array(z.object({ start: z.number().int().nonnegative(), end: z.number().int().nonnegative(), resource }).strict()), visibility }).strict(),
   z.object({ type: z.literal("image"), url: z.string(), visibility }).strict(),
-  z.object({ type: z.literal("localImage"), path: z.string(), visibility }).strict(),
-  z.object({ type: z.literal("localFile"), path: z.string(), mimeType: z.string().optional(), name: z.string().optional(), sizeBytes: z.number().nonnegative().optional(), visibility }).strict(),
+  z.object({ type: z.literal("localImage"), path: z.string(), ...attachmentSource, visibility }).strict(),
+  z.object({ type: z.literal("localFile"), path: z.string(), ...attachmentSource, mimeType: z.string().optional(), name: z.string().optional(), sizeBytes: z.number().nonnegative().optional(), visibility }).strict(),
 ]);
 const environment = z.discriminatedUnion("type", [
   // Native composers also use environment providers for existing remote

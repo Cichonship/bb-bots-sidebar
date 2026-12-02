@@ -45,6 +45,27 @@ describe("private bot identities", () => {
     expect(host.initialConfigurations[0]?.instructions).toContain("You are Atlas.");
   });
 
+  it.each(["conversation_create", "conversation_fork"] as const)("%s forwards attachment provenance to the SDK", async (method) => {
+    const host = await setup(); const bot = await host.create();
+    const source = makeThreadResponse({ id: "source", projectId: "project", environmentId: "env" });
+    const input = [
+      { type: "localImage", path: "attachments/preview.png", sourceProjectId: "upload-project", hostId: "image-host" },
+      { type: "localFile", path: "attachments/spec.pdf", name: "spec.pdf", sourceProjectId: "upload-project", hostId: "file-host" },
+    ];
+    const chosen = { ...request(source.projectId), input, environment: { type: "reuse", environmentId: source.environmentId } };
+    if (method === "conversation_create") {
+      await host.harness.behavior.callRpc(method, { botId: bot.id, request: chosen });
+      // Create appends an agent-only bot-start message after the user's input.
+      const args = host.harness.inspection.sdk.callsTo("threads.spawn")[0]![0] as { input: unknown[] };
+      expect(args.input.slice(0, input.length)).toEqual(input);
+    } else {
+      host.threads.set(source.id, source); host.store.bind(source.id, bot.id);
+      host.harness.inspection.sdk.stub("threads.fork", async () => makeThreadResponse({ id: "fork" }));
+      await host.harness.behavior.callRpc(method, { botId: bot.id, sourceThreadId: source.id, request: chosen });
+      expect(host.harness.inspection.sdk.callsTo("threads.fork")[0]?.[0]).toMatchObject({ input });
+    }
+  });
+
   it("preserves current composer session options through validation and spawn", async () => {
     const host = await setup(); const bot = await host.create();
     const sessionOptions = { mode: "plan", thinking: true };
